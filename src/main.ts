@@ -5,8 +5,9 @@ import { batchMessage, BulkDialog } from "./bulk-dialog";
 import type { BatchResult } from "./bulk-dialog";
 
 interface Entry {
-  id: string;
   dailyPath: string;
+  id?: string;
+  link?: string;
 }
 
 interface ClearedNote {
@@ -149,7 +150,7 @@ export default class DailyNewsPlugin extends Plugin {
     return { changed: changed.length, failed: failed.length };
   }
 
-  private async sync(file: TFile, day: ReturnType<typeof localTime>): Promise<void> {
+  private async sync(file: TFile, day: ReturnType<typeof localTime>, oldBasename?: string): Promise<void> {
     const { vault, metadataCache, fileManager } = this.app;
     if (file.extension !== "md" || vault.getAbstractFileByPath(file.path) !== file) return;
     const cache = metadataCache.getFileCache(file);
@@ -161,21 +162,22 @@ export default class DailyNewsPlugin extends Plugin {
     }
 
     const sourcePath = file.path;
-    let entry = this.entries.get(sourcePath);
+    const entry = this.entries.get(sourcePath);
     const trackedDaily = entry && vault.getAbstractFileByPath(entry.dailyPath);
     const daily = trackedDaily instanceof TFile
       ? trackedDaily
       : await findOrCreateDailyNote(this.app, day, file);
     if (!daily || !this.active) return;
 
-    if (!entry || entry.dailyPath !== daily.path) {
-      entry = { id: entry?.id ?? crypto.randomUUID(), dailyPath: daily.path };
-      const entries = new Map(this.entries).set(sourcePath, entry);
-      await this.saveEntries(entries);
-    }
-    const { id } = entry;
     const link = fileManager.generateMarkdownLink(file, daily.path, "", file.basename);
-    await this.writeEntry(daily, id, link);
+    const renamedLink = oldBasename === undefined ? undefined
+      : fileManager.generateMarkdownLink(file, daily.path, "", oldBasename);
+    const previous = entry?.dailyPath === daily.path ? entry : {};
+    const ownedLink = await this.writeEntry(daily, previous, link, renamedLink);
+    if (!this.active) return;
+    if (!entry || entry.id || entry.dailyPath !== daily.path || entry.link !== ownedLink) {
+      await this.saveEntries(new Map(this.entries).set(sourcePath, { dailyPath: daily.path, link: ownedLink }));
+    }
   }
 
   private async remove(sourcePath: string): Promise<void> {
@@ -184,7 +186,7 @@ export default class DailyNewsPlugin extends Plugin {
 
     const daily = this.app.vault.getAbstractFileByPath(entry.dailyPath);
     if (daily instanceof TFile) {
-      await this.writeEntry(daily, entry.id);
+      await this.writeEntry(daily, entry);
     }
     if (!this.active) return;
     const entries = new Map(this.entries);
@@ -196,7 +198,7 @@ export default class DailyNewsPlugin extends Plugin {
     const movedPath = (path: string) => path === oldPath || path.startsWith(oldPath + "/")
       ? newPath + path.slice(oldPath.length)
       : path;
-    const movedSources: string[] = [];
+    const movedSources = new Map<string, string | undefined>();
     const entries = new Map(this.entries);
 
     for (const [sourcePath, entry] of this.entries) {
@@ -205,21 +207,35 @@ export default class DailyNewsPlugin extends Plugin {
       if (source === sourcePath && dailyPath === entry.dailyPath) continue;
       entries.delete(sourcePath);
       entries.set(source, { ...entry, dailyPath });
-      movedSources.push(source);
+      const oldBasename = source !== sourcePath ? sourcePath.split("/").at(-1)?.slice(0, -3) : undefined;
+      movedSources.set(source, oldBasename);
     }
-    if (!movedSources.length) return;
+    if (!movedSources.size) return;
     await this.saveEntries(entries);
-    for (const path of movedSources) {
+    for (const [path, oldBasename] of movedSources) {
       const file = this.app.vault.getAbstractFileByPath(path);
-      if (file instanceof TFile) await this.sync(file, localTime());
+      if (file instanceof TFile) await this.sync(file, localTime(), oldBasename);
     }
   }
 
-  private async writeEntry(daily: TFile, id: string, link?: string): Promise<void> {
+  private async writeEntry(
+    daily: TFile,
+    previous: { id?: string; link?: string },
+    link?: string,
+    renamedLink?: string,
+  ): Promise<string | undefined> {
     const { vault } = this.app;
     const current = await vault.cachedRead(daily);
-    if (!this.active || updateEntry(current, id, link) === current) return;
-    await vault.process(daily, (content) => this.active ? updateEntry(content, id, link) : content);
+    if (!this.active) return previous.link;
+    let updated = updateEntry(current, previous, link, renamedLink);
+    if (updated.content !== current) {
+      await vault.process(daily, (content) => {
+        if (!this.active) return content;
+        updated = updateEntry(content, previous, link, renamedLink);
+        return updated.content;
+      });
+    }
+    return updated.ownedLink;
   }
 
   private async saveEntries(entries: Map<string, Entry>): Promise<void> {

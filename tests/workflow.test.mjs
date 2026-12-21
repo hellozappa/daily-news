@@ -58,7 +58,7 @@ test("checkbox entries survive restart, update after rename, and support confirm
     metadataCache,
     workspace: { onLayoutReady: (callback) => callback() },
     fileManager: {
-      generateMarkdownLink: (file) => "[[" + file.path + "|" + file.basename + "]]",
+      generateMarkdownLink: (file, _source, _subpath, alias) => "[[" + file.path + "|" + alias + "]]",
       async processFrontMatter(file, change) {
         change(file.cache.frontmatter);
         metadataCache.emit("changed", file);
@@ -134,8 +134,13 @@ test("checkbox entries survive restart, update after rename, and support confirm
   const daily = files.get("Daily/2026/12/20.md");
   assert.match(daily.content, /^# 20\nPublished Dec 20\n/);
   assert.equal(daily.content.match(/\[\[Library\/Story.md\|Story\]\]/g).length, 1);
-  assert.match(daily.content, /^\[\[Library\/Story.md\|Story\]\] %% daily-news:/m);
-  daily.content = daily.content.replace("\n[[Library/Story.md|Story]]", "\n- [[Library/Story.md|Story]]");
+  assert.match(daily.content, /^\[\[Library\/Story.md\|Story\]\]$/m);
+  const id = "12345678-1234-1234-1234-123456789abc";
+  stored[source.path] = { dailyPath: daily.path, id };
+  daily.content = daily.content.replace(
+    "\n[[Library/Story.md|Story]]",
+    "\n- [[Library/Story.md|Story]] %% daily-news:" + id + " %%",
+  );
   for (const unsubscribe of plugin.listeners) unsubscribe();
   plugin.onunload();
 
@@ -144,13 +149,14 @@ test("checkbox entries survive restart, update after rename, and support confirm
   await plugin.onload();
   await plugin.queue;
   assert.equal(files.has("Daily/2026/12/21.md"), false);
-  assert.match(daily.content, /^\[\[Library\/Story.md\|Story\]\] %% daily-news:/m);
-  assert.doesNotMatch(daily.content, /^- .*daily-news:/m);
+  assert.match(daily.content, /^\[\[Library\/Story.md\|Story\]\]$/m);
+  assert.doesNotMatch(daily.content, /daily-news:/);
 
   const oldPath = source.path;
   files.delete(oldPath);
   source.path = "Library/Renamed.md";
   files.set(source.path, source);
+  daily.content = daily.content.replace("Library/Story.md|Story", "Library/Renamed.md|Story");
   vault.emit("rename", source, oldPath);
   await plugin.queue;
   assert.match(daily.content, /\[\[Library\/Renamed.md\|Renamed\]\]/);
@@ -166,7 +172,8 @@ test("checkbox entries survive restart, update after rename, and support confirm
   metadataCache.emit("changed", source);
   await plugin.queue;
   const currentDaily = files.get("Daily/2026/12/21.md");
-  assert.match(currentDaily.content, /daily-news:/);
+  assert.match(currentDaily.content, /^\[\[Library\/Renamed.md\|Renamed\]\]$/m);
+  assert.doesNotMatch(currentDaily.content, /daily-news:/);
 
   const second = new File("Library/Second.md");
   second.cache = { frontmatter: { today: true } };
@@ -190,7 +197,7 @@ test("checkbox entries survive restart, update after rename, and support confirm
   await plugin.queue;
   assert.equal(source.cache.frontmatter.today, false);
   assert.equal(second.cache.frontmatter.today, false);
-  assert.doesNotMatch(currentDaily.content, /daily-news:/);
+  assert.doesNotMatch(currentDaily.content, /Renamed|Second/);
   assert.match(dialog.content, /Command-Z/);
 
   date = "2026-12-22";
@@ -217,4 +224,11 @@ test("checkbox entries survive restart, update after rename, and support confirm
   assert.equal(source.cache.frontmatter.today, true);
   assert.equal(second.cache.frontmatter.today, true);
   assert.equal(paletteUndo(true), false);
+
+  const copiedLink = "[[Library/Second.md|Second]]";
+  currentDaily.content += "\n" + copiedLink + "\n";
+  second.cache.frontmatter.today = false;
+  metadataCache.emit("changed", second);
+  await plugin.queue;
+  assert.equal(currentDaily.content.split(copiedLink).length - 1, 2);
 });

@@ -12,7 +12,7 @@ Requires Obsidian 1.13.7 or later. Tested on macOS.
 
 The plugin follows the Daily notes folder and date format. It creates a missing daily note using the configured template, with support for the built-in `{{title}}`, `{{date}}`, and `{{time}}` variables. A checked note first seen when the plugin starts is added to that day. A note that stays checked keeps its original entry across days. To add it to a later day, uncheck and check it again.
 
-The plugin appends standalone links and uses an inline Obsidian comment to identify each one. Keep the comment with the link if you move it within the daily note. Links you add by hand are preserved. The plugin stores its link assignments locally in its Obsidian plugin data and makes no network requests.
+The plugin appends standalone links and tracks them in its local plugin data. It preserves matching links that are already in the daily note. If you add an identical copy of a generated link, the plugin leaves both copies in place when you uncheck the note. The plugin makes no network requests.
 
 ## Clear all today checkboxes
 

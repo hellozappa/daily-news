@@ -1,7 +1,7 @@
 {
   "id": "daily-news",
   "name": "daily news",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "minAppVersion": "1.13.7",
   "description": "Add linked note titles to the daily note when their today checkbox is checked.",
   "author": "Chris Zappa",
