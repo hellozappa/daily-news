@@ -1,6 +1,6 @@
 {
   "id": "daily-news",
-  "name": "daily news",
+  "name": "Daily News",
   "version": "1.1.1",
   "minAppVersion": "1.13.7",
   "description": "Add linked note titles to the daily note when their today checkbox is checked.",

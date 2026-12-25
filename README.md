@@ -1,4 +1,4 @@
-# daily news
+# Daily News
 
 Check a Markdown note’s `today` checkbox to add its linked filename on its own line in that day’s daily note. Uncheck it to remove the link, including when you uncheck it on a later day.
 
@@ -7,7 +7,7 @@ Check a Markdown note’s `today` checkbox to add its linked filename on its own
 Requires Obsidian 1.13.7 or later. Tested on macOS.
 
 1. Download `main.js` and `manifest.json` from the [GitHub release](https://github.com/hellozappa/daily-news/releases), or build them from source with `npm ci` and `npm run build`. Copy both files to `.obsidian/plugins/daily-news/` inside your vault.
-2. Open **Settings → Community plugins** in Obsidian and enable **daily news**.
+2. Open **Settings → Community plugins** in Obsidian and enable **Daily News**.
 3. Add a property named `today` with the **Checkbox** type. Check it, then open today’s daily note.
 
 The plugin follows the Daily notes folder and date format. It creates a missing daily note using the configured template, with support for the built-in `{{title}}`, `{{date}}`, and `{{time}}` variables. A checked note first seen when the plugin starts is added to that day. A note that stays checked keeps its original entry across days. To add it to a later day, uncheck and check it again.
@@ -16,9 +16,9 @@ The plugin appends standalone links and tracks them in its local plugin data. It
 
 ## Clear all today checkboxes
 
-Open the command palette and run **daily news: Uncheck all today checkboxes**. The confirmation shows how many notes will change. Choose **Uncheck** to clear them and remove their daily-note links.
+Open the command palette and run **Daily News: Uncheck all today checkboxes**. The confirmation shows how many notes will change. Choose **Uncheck** to clear them and remove their daily-note links.
 
-In the results dialog, press **Command-Z** on macOS, **Ctrl-Z** on Windows or Linux, or choose **Undo**. After closing the dialog, use **daily news: Undo uncheck all today checkboxes** from the command palette. Undo covers the most recent batch in the current plugin session.
+In the results dialog, press **Command-Z** on macOS, **Ctrl-Z** on Windows or Linux, or choose **Undo**. After closing the dialog, use **Daily News: Undo uncheck all today checkboxes** from the command palette. Undo covers the most recent batch in the current plugin session.
 
 ## Development
 
